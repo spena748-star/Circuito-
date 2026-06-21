@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Circuito CHI-03 - Captura Inteligente</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{--primary:#1B4332;--primary-mid:#2D6A4F;--primary-light:#40916C;--accent:#D4A843;--accent-light:#F0D78C;--bg:#F5F3EE;--card:#FFF;--text:#1A1A1A;--muted:#6B7280;--border:#E5E1D8;--success:#16A34A;--warning:#EAB308;--danger:#DC2626}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;height:100vh}
+#app{display:flex;height:100vh}
+#sidebar{width:270px;min-width:270px;background:var(--primary);color:#fff;display:flex;flex-direction:column;transition:transform .3s;z-index:50;overflow:hidden}
+#sidebar.collapsed{transform:translateX(-270px);min-width:0;width:0}
+.sidebar-hd{padding:18px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.sidebar-hd h1{font-size:13px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent)}
+.sidebar-hd p{font-size:10px;color:rgba(255,255,255,.5);margin-top:2px}
+.sb-scroll{flex:1;overflow-y:auto;padding:6px 0}
+.sb-scroll::-webkit-scrollbar{width:3px}
+.sb-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+.grp-lbl{font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent);padding:10px 14px 3px}
+.cg-item{display:flex;align-items:center;gap:9px;padding:8px 14px;cursor:pointer;transition:all .15s;border-left:3px solid transparent;font-size:12px;font-weight:500}
+.cg-item:hover{background:rgba(255,255,255,.08)}
+.cg-item.active{background:rgba(255,255,255,.12);border-left-color:var(--accent)}
+.cg-item .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;background:rgba(255,255,255,.25);transition:background .3s}
+.cg-item .dot.ok{background:var(--success)}.cg-item .dot.half{background:var(--warning)}
+.cg-item .cn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-item .cc{font-size:9px;color:rgba(255,255,255,.35);font-weight:400}
+.sb-ft{padding:10px 14px;border-top:1px solid rgba(255,255,255,.12);font-size:9px;color:rgba(255,255,255,.3)}
+.sb-ft .bar{height:3px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;margin-top:6px}
+.sb-ft .bar div{height:100%;background:var(--accent);border-radius:2px;transition:width .3s}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#topbar{background:var(--card);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:14px;flex-shrink:0}
+.tog{width:34px;height:34px;border:1px solid var(--border);border-radius:8px;background:0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all .15s;font-size:13px}
+.tog:hover{background:var(--bg);color:var(--text)}
+.ct{font-size:17px;font-weight:700}.cs{font-size:11px;color:var(--muted);font-weight:400}
+.acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.btn{padding:7px 14px;border-radius:7px;font-size:11px;font-weight:600;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;font-family:inherit}
+.btn-p{background:var(--primary);color:#fff}.btn-p:hover{background:var(--primary-mid)}
+.btn-a{background:var(--accent);color:var(--primary)}.btn-a:hover{background:var(--accent-light)}
+.btn-o{background:0;border:1px solid var(--border);color:var(--text)}.btn-o:hover{background:var(--bg)}
+.btn-d{background:var(--danger);color:#fff}.btn-d:hover{background:#b91c1c}
+.btn-i{background:linear-gradient(135deg,#2D6A4F,#40916C);color:#fff;box-shadow:0 2px 8px rgba(45,106,79,.3)}
+.btn-i:hover{box-shadow:0 4px 16px rgba(45,106,79,.4);transform:translateY(-1px)}
+.btn-s{padding:5px 10px;font-size:10px}
+#tabs{background:var(--card);border-bottom:1px solid var(--border);padding:0 20px;display:flex;flex-shrink:0;overflow-x:auto}
+.tb{padding:10px 18px;font-size:11px;font-weight:600;color:var(--muted);border:none;background:0;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;font-family:inherit}
+.tb:hover{color:var(--text)}.tb.on{color:var(--primary);border-bottom-color:var(--accent)}
+#content{flex:1;overflow-y:auto;padding:20px}
+#content::-webkit-scrollbar{width:5px}
+#content::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.tp{display:none}.tp.on{display:block;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.tp.on{animation:none}}
+.cd{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:18px;margin-bottom:16px}
+.cd-t{font-size:13px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.cd-t i{color:var(--accent);font-size:12px}
+.dt{width:100%;border-collapse:collapse;font-size:12px}
+.dt th{text-align:left;padding:7px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:2px solid var(--border);background:var(--bg)}
+.dt td{padding:3px 5px;border-bottom:1px solid var(--border);vertical-align:middle}
+.dt tr:last-child td{border-bottom:none}
+.dt .mc{font-weight:600;font-size:11px;white-space:nowrap;color:var(--primary)}
+.dt input[type="number"]{width:100%;padding:5px 7px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;text-align:right;transition:border-color .15s;background:0;-moz-appearance:textfield}
+.dt input[type="number"]::-webkit-inner-spin-button,.dt input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none}
+.dt input[type="number"]:focus{outline:none;border-color:var(--primary-light);background:#fff;box-shadow:0 0 0 3px rgba(45,106,79,.1)}
+.dt .tr{background:var(--bg);font-weight:700}.dt .ar{background:rgba(212,168,67,.08);font-weight:600}
+.dt .tc,.dt .ac{text-align:right;padding:7px 8px;font-size:12px}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.sf{display:flex;flex-direction:column;gap:3px}
+.sf label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.sf input,.sf select{padding:7px 9px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;transition:border-color .15s;background:#fff}
+.sf input:focus,.sf select:focus{outline:none;border-color:var(--primary-light);box-shadow:0 0 0 3px rgba(45,106,79,.1)}
+.cit{width:100%;border-collapse:collapse;font-size:11px}
+.cit th{text-align:left;padding:9px 10px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:2px solid var(--border);background:var(--bg);position:sticky;top:0}
+.cit td{padding:7px 10px;border-bottom:1px solid var(--border)}
+.cit tr:hover td{background:rgba(27,67,50,.03)}
+.cit .gc{font-size:9px;font-weight:700;padding:3px 10px;background:var(--primary);color:var(--accent);letter-spacing:1px}
+.sb{display:inline-block;padding:2px 7px;border-radius:99px;font-size:9px;font-weight:600}
+.sb-ok{background:#dcfce7;color:#166534}.sb-h{background:#fef9c3;color:#854d0e}.sb-e{background:#f3f4f6;color:#6b7280}
+.mr{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.mr input{flex:1}
+.mr .rb{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);background:0;cursor:pointer;color:var(--danger);font-size:11px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.mr .rb:hover{background:#fef2f2}
+#toast{position:fixed;bottom:20px;right:20px;padding:10px 18px;border-radius:9px;font-size:12px;font-weight:600;color:#fff;z-index:999;transform:translateY(80px);opacity:0;transition:all .3s;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.success{background:var(--success)}#toast.warning{background:var(--warning);color:var(--text)}#toast.error{background:var(--danger)}
+
+/* ===== MODAL DE IMPORTACIÓN ===== */
+#modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#modal-overlay.open{display:flex}
+#modal{background:var(--card);border-radius:16px;width:94%;max-width:860px;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 80px rgba(0,0,0,.25);animation:mIn .3s ease}
+@keyframes mIn{from{opacity:0;transform:scale(.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-hd{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.modal-hd h2{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+.modal-hd h2 i{color:var(--accent)}
+.modal-close{width:32px;height:32px;border:none;background:0;cursor:pointer;border-radius:8px;font-size:16px;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:all .15s}
+.modal-close:hover{background:var(--bg);color:var(--text)}
+.modal-body{flex:1;overflow-y:auto;padding:22px}
+.modal-body::-webkit-scrollbar{width:5px}
+.modal-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.modal-ft{padding:14px 22px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg)}
+
+/* Drop Zone */
+#dropzone{border:2px dashed var(--border);border-radius:12px;padding:40px 20px;text-align:center;transition:all .2s;cursor:pointer;position:relative}
+#dropzone:hover,#dropzone.dragover{border-color:var(--accent);background:rgba(212,168,67,.05)}
+#dropzone.dragover{transform:scale(1.01)}
+#dropzone .icon{font-size:40px;color:var(--border);margin-bottom:12px;transition:color .2s}
+#dropzone:hover .icon{color:var(--accent)}
+#dropzone h3{font-size:15px;font-weight:700;margin-bottom:4px}
+#dropzone p{font-size:12px;color:var(--muted);margin-bottom:14px}
+.ft-badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.ft-b{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:99px;font-size:10px;font-weight:600;border:1px solid var(--border);color:var(--muted);background:var(--bg)}
+.ft-b i{font-size:12px}
+
+/* Progress */
+#progress-wrap{display:none;padding:16px 0}
+#progress-wrap.show{display:block}
+#progress-bar-bg{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:8px}
+#progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--primary-light),var(--accent));border-radius:3px;transition:width .3s;width:0}
+#progress-text{font-size:11px;color:var(--muted);text-align:center}
+
+/* Preview */
+#preview-wrap{display:none}
+#preview-wrap.show{display:block}
+.pv-section{margin-bottom:16px}
+.pv-section h4{font-size:12px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px;color:var(--primary)}
+.pv-section h4 i{color:var(--accent);font-size:11px}
+.pv-img{max-width:200px;max-height:150px;border-radius:8px;border:1px solid var(--border);object-fit:contain;margin-bottom:12px}
+.pv-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px}
+.pv-table th{padding:6px 8px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--bg);text-align:left}
+.pv-table td{padding:5px 8px;border-bottom:1px solid var(--border)}
+.pv-table .hl{background:rgba(212,168,67,.12);font-weight:600}
+.pv-raw{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:10px;font-family:monospace;max-height:150px;overflow-y:auto;white-space:pre-wrap;color:var(--muted);margin-top:8px}
+.pv-cong-sel{display:flex;align-items:center;gap:10px;padding:12px;background:rgba(212,168,67,.08);border-radius:8px;margin-bottom:16px}
+.pv-cong-sel label{font-size:11px;font-weight:600;white-space:nowrap}
+.pv-cong-sel select{flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit}
+
+@media(max-width:768px){
+  #sidebar{position:fixed;left:0;top:0;height:100%;transform:translateX(-270px)}
+  #sidebar.open{transform:translateX(0)}
+  .sg{grid-template-columns:repeat(2,1fr)}
+  #modal{width:98%;max-height:95vh}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sidebar-hd"><h1>Circuito CHI-03</h1><p>Panel de Control VTA</p></div>
+    <div class="sb-scroll" id="cong-list"></div>
+    <div class="sb-ft">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span id="s1">0 completas</span><span id="s2">0 parciales</span><span id="s3">0 vacías</span>
+      </div>
+      <div class="bar"><div id="pbar" style="width:0%"></div></div>
+    </div>
+  </aside>
+  <main id="main">
+    <header id="topbar">
+      <button class="tog" onclick="togSB()" aria-label="Menú"><i class="fas fa-bars"></i></button>
+      <div><div class="ct" id="curName">Selecciona una congregación</div><div class="cs" id="curInfo"></div></div>
+      <div class="acts">
+        <button class="btn btn-i btn-s" onclick="openModal()"><i class="fas fa-wand-magic-sparkles"></i> Importar Archivo</button>
+        <button class="btn btn-o btn-s" onclick="exportCong()"><i class="fas fa-file-excel"></i> Exportar</button>
+        <button class="btn btn-o btn-s" onclick="exportBackup()"><i class="fas fa-download"></i> Respaldo</button>
+        <button class="btn btn-o btn-s" onclick="document.getElementById('imp-json').click()"><i class="fas fa-upload"></i> JSON</button>
+        <input type="file" id="imp-json" accept=".json" style="display:none" onchange="importJSON(event)">
+        <button class="btn btn-d btn-s" onclick="clearCur()"><i class="fas fa-trash"></i></button>
+      </div>
+    </header>
+    <nav id="tabs">
+      <button class="tb on" data-t="captura" onclick="swTab('captura')"><i class="fas fa-pen-to-square"></i> Captura</button>
+      <button class="tb" data-t="asistencia" onclick="swTab('asistencia')"><i class="fas fa-users"></i> Asistencia</button>
+      <button class="tb" data-t="donaciones" onclick="swTab('donaciones')"><i class="fas fa-hand-holding-dollar"></i> Donaciones</button>
+      <button class="tb" data-t="resumen" onclick="swTab('resumen')"><i class="fas fa-chart-pie"></i> Resumen</button>
+      <button class="tb" data-t="circuito" onclick="swTab('circuito')"><i class="fas fa-sitemap"></i> Circuito</button>
+    </nav>
+    <div id="content">
+      <div class="tp on" id="p-captura">
+        <div class="cd"><div class="cd-t"><i class="fas fa-book-open"></i> Publicadores</div><div style="overflow-x:auto" id="w-pub"></div></div>
+        <div class="cd"><div class="cd-t"><i class="fas fa-person-walking"></i> Precursadores Auxiliares</div><div style="overflow-x:auto" id="w-pa"></div></div>
+        <div class="cd"><div class="cd-t"><i class="fas fa-person-running"></i> Precursadores Regulares</div><div style="overflow-x:auto" id="w-pr"></div></div>
+      </div>
+      <div class="tp" id="p-asistencia"><div class="cd"><div class="cd-t"><i class="fas fa-church"></i> Asistencia a Reuniones</div><div style="overflow-x:auto" id="w-reu"></div></div></div>
+      <div class="tp" id="p-donaciones"><div class="cd"><div class="cd-t"><i class="fas fa-coins"></i> Donaciones</div><div style="overflow-x:auto" id="w-don"></div></div></div>
+      <div class="tp" id="p-resumen">
+        <div class="cd"><div class="cd-t"><i class="fas fa-clipboard-list"></i> Datos de la Visita</div><div class="sg" id="f-visit"></div></div>
+        <div class="cd"><div class="cd-t"><i class="fas fa-users"></i> Estado Actual</div><div class="sg" id="f-pub"></div></div>
+        <div class="cd"><div class="cd-t"><i class="fas fa-chart-line"></i> Indicadores</div><div class="sg" id="f-calc"></div></div>
+        <div class="cd"><div class="cd-t"><i class="fas fa-triangle-exclamation"></i> Informes Faltantes</div><div id="w-mis"></div><button class="btn btn-o btn-s" style="margin-top:6px" onclick="addMR()"><i class="fas fa-plus"></i> Agregar</button></div>
+      </div>
+      <div class="tp" id="p-circuito">
+        <div class="cd" style="padding:0;overflow:hidden">
+          <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <div class="cd-t" style="margin:0"><i class="fas fa-sitemap"></i> Vista General del Circuito</div>
+            <button class="btn btn-a btn-s" onclick="exportCirc()"><i class="fas fa-file-excel"></i> Exportar Circuito</button>
+          </div>
+          <div style="overflow-x:auto;max-height:calc(100vh - 250px);overflow-y:auto" id="w-circ"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL DE IMPORTACIÓN -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-hd">
+      <h2><i class="fas fa-wand-magic-sparkles"></i> Importación Inteligente</h2>
+      <button class="modal-close" onclick="closeModal()"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <!-- Drop Zone -->
+      <div id="dropzone" onclick="document.getElementById('file-input').click()">
+        <div class="icon"><i class="fas fa-cloud-arrow-up"></i></div>
+        <h3>Arrastra tu archivo aquí</h3>
+        <p>o haz click para seleccionar — tambien puedes pegar con Ctrl+V</p>
+        <div class="ft-badges">
+          <span class="ft-b"><i class="fas fa-file-excel" style="color:#16A34A"></i> Excel .xlsx</span>
+          <span class="ft-b"><i class="fas fa-file-pdf" style="color:#DC2626"></i> PDF</span>
+          <span class="ft-b"><i class="fas fa-file-image" style="color:#2563EB"></i> Imagen JPG/PNG</span>
+          <span class="ft-b"><i class="fas fa-table" style="color:#7C3AED"></i> Google Sheets (como .xlsx)</span>
+        </div>
+        <input type="file" id="file-input" accept=".xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.gif" multiple style="display:none" onchange="handleFiles(this.files)">
+      </div>
+
+      <!-- Progress -->
+      <div id="progress-wrap">
+        <div id="progress-bar-bg"><div id="progress-bar-fill"></div></div>
+        <div id="progress-text">Procesando...</div>
+      </div>
+
+      <!-- Preview -->
+      <div id="preview-wrap">
+        <div class="pv-cong-sel">
+          <label><i class="fas fa-map-pin" style="color:var(--accent)"></i> Congregación detectada:</label>
+          <select id="pv-cong-sel"></select>
+        </div>
+        <div id="pv-image-wrap"></div>
+        <div id="pv-sections"></div>
+        <details style="margin-top:12px">
+          <summary style="font-size:11px;font-weight:600;color:var(--muted);cursor:pointer">Texto reconocido (OCR crudo)</summary>
+          <div class="pv-raw" id="pv-raw-text"></div>
+        </details>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <div style="font-size:10px;color:var(--muted)" id="modal-status">Listo para recibir archivos</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-o" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-a" id="btn-confirm" style="display:none" onclick="confirmImport()"><i class="fas fa-check"></i> Confirmar Importación</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =============================================
+   CONFIGURACIÓN Y DATOS DEL CIRCUITO
+   ============================================= */
+const MESES=['Ago','Sept','Oct','Nov',
